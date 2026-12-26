@@ -1,10 +1,9 @@
-name: Cyber Threat Alerts
+name: 2-Hour Cyber Threat Alerts
 
 on:
   schedule:
-    # Runs every hour at minute 0 (UTC)
-    - cron: "0 * * * *"
-  # Allows manual test runs from the GitHub Actions tab
+    # Runs every 2 hours (00:00, 02:00, 04:00, ... UTC)
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 jobs:
@@ -32,7 +31,7 @@ jobs:
           restore-keys: |
             seen-alerts-
 
-      - name: Run threat alert check
+      - name: Run 2-hour threat alert check
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -40,7 +39,7 @@ jobs:
           ENABLE_X_FEEDS: ${{ vars.ENABLE_X_FEEDS || 'true' }}
           MAX_WORLD_ALERTS: ${{ vars.MAX_WORLD_ALERTS || '6' }}
           MAX_SL_ALERTS: ${{ vars.MAX_SL_ALERTS || '5' }}
-        run: python bot.py --once
+        run: python bot.py --mode alerts
 
       - name: Save seen alerts cache
         if: always()

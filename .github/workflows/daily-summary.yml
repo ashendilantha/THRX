@@ -1,0 +1,36 @@
+name: Daily Cyber Summary (8AM & 8PM SLST)
+
+on:
+  schedule:
+    # 8:00 AM Sri Lanka Time (UTC+5:30) = 02:30 UTC
+    - cron: "30 2 * * *"
+    # 8:00 PM Sri Lanka Time (UTC+5:30) = 14:30 UTC
+    - cron: "30 14 * * *"
+  workflow_dispatch:
+
+jobs:
+  daily-summary:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Send daily cyber & hacking summary
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ENABLE_X_FEEDS: ${{ vars.ENABLE_X_FEEDS || 'true' }}
+          MAX_SUMMARY_WORLD: ${{ vars.MAX_SUMMARY_WORLD || '12' }}
+          MAX_SUMMARY_SL: ${{ vars.MAX_SUMMARY_SL || '8' }}
+        run: python bot.py --mode summary
