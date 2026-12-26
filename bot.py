@@ -71,6 +71,10 @@ WORLD_RSS_FEEDS = [
     ("The Hacker News", "https://feeds.feedburner.com/TheHackersNews"),
     ("BleepingComputer", "https://www.bleepingcomputer.com/feed/"),
     ("CISA Advisories", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
+    ("HackRead", "https://hackread.com/feed/"),
+    ("GBHackers", "https://gbhackers.com/feed/"),
+    ("Dark Reading", "https://www.darkreading.com/rss.xml"),
+    ("SecurityWeek", "https://feeds.feedburner.com/securityweek"),
 ]
 
 # X (Twitter) cybersecurity accounts fetched via public Nitter RSS mirrors (no X API needed)
@@ -89,16 +93,12 @@ X_ACCOUNTS = (
     ]
 )
 
-# Public Nitter RSS instances (tried in order; customize via NITTER_INSTANCES in .env)
+# Public Nitter RSS instances (optional; set NITTER_INSTANCES in .env if you have a working mirror)
 _env_nitter = os.getenv("NITTER_INSTANCES", "").strip()
 NITTER_INSTANCES = (
     [u.strip().rstrip("/") for u in _env_nitter.split(",") if u.strip()]
     if _env_nitter
-    else [
-        "https://nitter.net",
-        "https://nitter.poast.org",
-        "https://xcancel.com",
-    ]
+    else []
 )
 
 
@@ -307,30 +307,33 @@ def get_google_news(query: str, max_age_hours: float | None = None) -> list[dict
 
     encoded_query = quote_plus(query_with_recency)
     url = f"https://news.google.com/rss/search?q={encoded_query}&hl=en-US&gl=US&ceid=US:en"
-    return fetch_rss_feed(
+    results = fetch_rss_feed(
         url,
         source=f"News: {query}",
         limit=MAX_RESULTS_PER_TERM,
         max_age_hours=max_age_hours,
     )
+    time.sleep(0.5)  # Gentle pacing to avoid Google News 429 rate limits
+    return results
 
 
 def get_x_hacking_news(max_age_hours: float | None = None) -> list[dict]:
-    """Fetch latest posts from cybersecurity X accounts via public Nitter RSS (no X API needed)."""
+    """Fetch latest posts from cybersecurity X accounts via Nitter RSS (no X API needed)."""
     if not ENABLE_X_FEEDS or not X_ACCOUNTS or not NITTER_INSTANCES:
         return []
 
     results: list[dict] = []
     working_instance: str | None = None
+    failed_instances: set[str] = set()
 
     for account in X_ACCOUNTS:
-        instances_to_try = (
-            [working_instance] + [i for i in NITTER_INSTANCES if i != working_instance]
-            if working_instance
-            else NITTER_INSTANCES
-        )
-        fetched = []
-        for instance in instances_to_try:
+        candidates = [i for i in NITTER_INSTANCES if i not in failed_instances]
+        if not candidates:
+            break
+        if working_instance and working_instance in candidates:
+            candidates = [working_instance] + [i for i in candidates if i != working_instance]
+
+        for instance in candidates:
             rss_url = f"{instance}/{account}/rss"
             fetched = fetch_rss_feed(
                 rss_url,
@@ -341,8 +344,9 @@ def get_x_hacking_news(max_age_hours: float | None = None) -> list[dict]:
             )
             if fetched:
                 working_instance = instance
+                results.extend(fetched)
                 break
-        results.extend(fetched)
+            failed_instances.add(instance)
 
     return results
 
