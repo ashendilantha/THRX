@@ -1,0 +1,7 @@
+.env
+seen_alerts.json
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
